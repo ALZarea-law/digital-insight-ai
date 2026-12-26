@@ -5,7 +5,7 @@ MVP concept for a safe anonymous-feedback and message relay platform.
 ## Current Status
 - Landing page
 - Demo inbox page
-- Demo dashboard
+- Demo dashboard: triage sample messages (accept, reject, archive, undo); decisions are not saved
 - Local message analysis in browser
 - Terms and Privacy pages
 

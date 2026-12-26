@@ -6,6 +6,7 @@ on:
     paths:
       - "start.html"
       - "saferelay-ai/script.js"
+      - "saferelay-ai/dashboard.js"
       - "scripts/test-static-input-security.mjs"
       - ".github/workflows/static-input-security.yml"
   push:
@@ -13,6 +14,7 @@ on:
     paths:
       - "start.html"
       - "saferelay-ai/script.js"
+      - "saferelay-ai/dashboard.js"
       - "scripts/test-static-input-security.mjs"
       - ".github/workflows/static-input-security.yml"
   workflow_dispatch:
@@ -32,6 +34,7 @@ jobs:
       - name: Verify syntax
         run: |
           node --check saferelay-ai/script.js
+          node --check saferelay-ai/dashboard.js
           node --check scripts/test-static-input-security.mjs
       - name: Verify untrusted DOM and repeatable PII checks
         run: node --test scripts/test-static-input-security.mjs
