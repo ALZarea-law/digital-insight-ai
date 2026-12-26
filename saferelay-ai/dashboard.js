@@ -8,7 +8,7 @@ const demoMessages = [
   { id: 5, type: 'اعتذار', minutesAgo: 400, status: 'approved', reason: '', body: 'أعتذر عن حدّة كلامي في اجتماع أمس، لم أقصد التقليل من جهدك.' },
   { id: 6, type: 'نصيحة', minutesAgo: 2900, status: 'approved', reason: '', body: 'لو أُرسل جدول الأعمال قبل الاجتماع بيوم لكان النقاش أسرع.' },
   { id: 7, type: 'تنبيه', minutesAgo: 610, status: 'rejected', reason: 'كلمة عالية الخطورة: فضيحة', body: 'إن لم ترد اليوم فستكون فضيحة أمام الجميع.' },
-  { id: 8, type: 'ملاحظة عمل', minutesAgo: 1500, status: 'rejected', reason: 'كلمة عالية الخطورة: kill', body: 'We need more skills training for the new team.' },
+  { id: 8, type: 'ملاحظة عمل', minutesAgo: 1500, status: 'rejected', reason: 'كلمة عالية الخطورة: حيوان', body: 'أقترح أن يزور الفريق ملجأ الحيوانات في يوم التطوع.' },
 ];
 
 const statusTitles = {
