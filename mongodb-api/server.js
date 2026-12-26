@@ -16,7 +16,15 @@ const allowedOrigins = new Set(
     .filter(Boolean),
 );
 
+const ANALYTICS_MAX_METADATA_BYTES = 2048;
+const parsedAnalyticsLimit = Number.parseInt(process.env.ANALYTICS_MAX_PER_MINUTE || "", 10);
+// One limit for the whole process: per-IP limits need a trusted proxy header.
+const ANALYTICS_MAX_PER_MINUTE = parsedAnalyticsLimit > 0 ? parsedAnalyticsLimit : 300;
+const MIGRATION_ID = "mongodb-api-initial";
+
 let clientPromise;
+let analyticsWindowStart = 0;
+let analyticsWindowCount = 0;
 
 function getClient() {
   if (!ACTIVE_MONGODB_URI) {
@@ -82,12 +90,43 @@ async function migrateDatabaseIfRequested() {
     const sourceDb = sourceClient.db(MONGODB_DB);
     const targetDb = targetClient.db(MONGODB_DB);
 
+    const migrations = targetDb.collection("_migrations");
+    const finished = await migrations.findOne({ _id: MIGRATION_ID, status: "completed" });
+    // Targets migrated before _migrations existed carry this marker instead.
+    const finishedEarlier = await targetDb
+      .collection("app_config")
+      .findOne({ key: "project", databaseStatus: "secure-cutover-ready" });
+    if (finished || (finishedEarlier && !(await migrations.findOne({ _id: MIGRATION_ID })))) {
+      console.log("Migration skipped because the target was already migrated");
+      return;
+    }
+
+    // Never delete target data: stop unless the target is empty and the source is not.
+    let sourceTotal = 0;
+    for (const name of collections) {
+      if (await targetDb.collection(name).findOne({}, { projection: { _id: 1 } })) {
+        throw new Error(`Migration refused: target collection ${name} is not empty`);
+      }
+      sourceTotal += await sourceDb.collection(name).countDocuments({});
+    }
+    if (sourceTotal === 0) {
+      throw new Error("Migration refused: source database is empty");
+    }
+
+    // The fixed _id also stops a second instance from migrating at the same time.
+    await migrations.insertOne({ _id: MIGRATION_ID, status: "started", startedAt: new Date() });
+
     for (const name of collections) {
       const documents = await sourceDb.collection(name).find({}).toArray();
       const target = targetDb.collection(name);
-      await target.deleteMany({});
       if (documents.length) {
         await target.insertMany(documents, { ordered: true });
+      }
+      const copied = await target.countDocuments({});
+      if (copied !== documents.length) {
+        throw new Error(
+          `Migration verification failed for ${name}: ${documents.length} != ${copied}`,
+        );
       }
       console.log(`Migrated ${name}: ${documents.length} documents`);
     }
@@ -132,12 +171,11 @@ async function migrateDatabaseIfRequested() {
       { upsert: true },
     );
 
-    const sourceTools = await sourceDb.collection("tools").countDocuments({});
-    const targetTools = await targetDb.collection("tools").countDocuments({});
-    if (sourceTools !== targetTools) {
-      throw new Error(`Migration verification failed for tools: ${sourceTools} != ${targetTools}`);
-    }
-    console.log(`Migration verified: tools=${targetTools}`);
+    await migrations.updateOne(
+      { _id: MIGRATION_ID },
+      { $set: { status: "completed", completedAt: new Date() } },
+    );
+    console.log(`Migration verified: ${sourceTotal} documents`);
   } finally {
     await Promise.allSettled([sourceClient.close(), targetClient.close()]);
   }
@@ -174,6 +212,15 @@ function parseLimit(url, fallback = 20) {
 
 function safeText(value, maxLength) {
   return typeof value === "string" ? value.slice(0, maxLength) : undefined;
+}
+
+function takeAnalyticsSlot(now = Date.now()) {
+  if (now - analyticsWindowStart >= 60_000) {
+    analyticsWindowStart = now;
+    analyticsWindowCount = 0;
+  }
+  analyticsWindowCount += 1;
+  return analyticsWindowCount <= ANALYTICS_MAX_PER_MINUTE;
 }
 
 async function readJsonBody(req, maxBytes = 65536) {
@@ -304,9 +351,27 @@ async function handleRequest(req, res) {
 
   if (req.method === "POST" && url.pathname === "/api/analytics/events") {
     const payload = await readJsonBody(req);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      sendJson(res, 400, { error: "Invalid JSON body" });
+      return;
+    }
     const event = safeText(payload.event, 64);
     if (!event || !/^[a-zA-Z0-9_.-]+$/.test(event)) {
       sendJson(res, 400, { error: "Invalid event" });
+      return;
+    }
+
+    const metadata =
+      payload.metadata && typeof payload.metadata === "object" && !Array.isArray(payload.metadata)
+        ? payload.metadata
+        : undefined;
+    if (metadata && Buffer.byteLength(JSON.stringify(metadata)) > ANALYTICS_MAX_METADATA_BYTES) {
+      sendJson(res, 413, { error: "Metadata too large" });
+      return;
+    }
+    if (!takeAnalyticsSlot()) {
+      res.setHeader("Retry-After", "60");
+      sendJson(res, 429, { error: "Too many events" });
       return;
     }
 
@@ -317,10 +382,7 @@ async function handleRequest(req, res) {
       page: safeText(payload.page, 512),
       referrer: safeText(payload.referrer, 1024),
       affiliateLinkId: safeText(payload.affiliateLinkId, 128),
-      metadata:
-        payload.metadata && typeof payload.metadata === "object" && !Array.isArray(payload.metadata)
-          ? payload.metadata
-          : undefined,
+      metadata,
       userAgent: safeText(req.headers["user-agent"], 512),
     };
 
