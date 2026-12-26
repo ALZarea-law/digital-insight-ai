@@ -131,3 +131,8 @@ body{min-width:300px}
 .guide-highlight h2{margin:5px 0 13px}
 @media(max-width:760px){.guide-highlight{padding:19px}.example-script{padding:14px}}
 .tools article .affiliate-note{display:block;margin-top:10px;color:var(--muted);font-size:.86rem;line-height:1.6}
+
+/* Keep in-page targets clear of the sticky header; on phones the header scrolls away. */
+html{scroll-padding-top:84px}
+@media(max-width:760px){.site-header{position:static}.hero{padding-top:28px}}
+.grid article>a:not(.btn){display:inline-block;padding-block:8px}
