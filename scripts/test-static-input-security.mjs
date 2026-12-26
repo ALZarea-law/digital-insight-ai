@@ -86,3 +86,42 @@ test('SafeRelay PII checks remain stable across repeated messages', () => {
   assert.equal(suggestion.children[2].textContent.includes(payload), true, 'raw message stays a text node');
   assert.equal(source.includes('innerHTML'), false, 'result must not parse arbitrary HTML');
 });
+
+function loadDashboard() {
+  const context = vm.createContext({ document: { getElementById: () => null }, Date, Intl });
+  vm.runInContext(read('../saferelay-ai/script.js') + '\n' + read('../saferelay-ai/dashboard.js')
+    + '\nglobalThis.dash = { analyzeMessage, demoMessages, countByStatus, messagesFor, applyAction, verdictText };', context);
+  return context.dash;
+}
+
+test('SafeRelay dashboard samples agree with the real message filter', () => {
+  const { analyzeMessage, demoMessages, countByStatus } = loadDashboard();
+  const statusFor = { ok: 'approved', warn: 'needs_review', danger: 'rejected' };
+  for (const message of demoMessages) {
+    const result = analyzeMessage(message.body);
+    assert.equal(message.status, statusFor[result.level], message.body);
+    if (result.level === 'danger') {
+      assert.ok(result.body.includes(message.reason.split(': ')[1]), 'shown reason is the matched term');
+    }
+  }
+  const counts = countByStatus(demoMessages);
+  assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), demoMessages.length);
+});
+
+test('SafeRelay dashboard decisions move one message and leave the source intact', () => {
+  const { demoMessages, messagesFor, applyAction, verdictText } = loadDashboard();
+  const queue = messagesFor(demoMessages, 'needs_review');
+  assert.ok(queue[0].minutesAgo > queue[1].minutesAgo, 'oldest waiting message comes first');
+  const id = queue[0].id;
+  const after = applyAction(demoMessages, id, 'reject');
+  assert.equal(after.find((m) => m.id === id).status, 'rejected');
+  assert.equal(verdictText(after.find((m) => m.id === id)), 'رفضتها أنت');
+  assert.equal(demoMessages.find((m) => m.id === id).status, 'needs_review', 'undo relies on the old list');
+  assert.equal(after.filter((m, i) => m !== demoMessages[i]).length, 1);
+  assert.equal(applyAction(demoMessages, id, 'archive').find((m) => m.id === id).status, 'needs_review',
+    'an undecided message cannot be archived');
+});
+
+test('SafeRelay dashboard renders message bodies without an HTML parser', () => {
+  assert.doesNotMatch(read('../saferelay-ai/dashboard.js'), /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
+});

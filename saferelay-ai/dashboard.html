@@ -4,8 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>لوحة التحكم | SafeRelay AI</title>
-  <meta name="description" content="لوحة تحكم تجريبية لعرض الرسائل والبلاغات في SafeRelay AI." />
+  <meta name="description" content="لوحة تجريبية لمراجعة الرسائل الواردة وقبولها أو رفضها في SafeRelay AI." />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="dashboard.css" />
 </head>
 <body>
   <header class="site-header">
@@ -15,30 +16,35 @@
     </div>
   </header>
 
-  <main class="page">
+  <main class="page dash">
     <div class="container">
-      <p class="section-kicker">لوحة تحكم تجريبية</p>
-      <h1>إدارة الرسائل والبلاغات</h1>
-      <p class="lead">هذه لوحة ثابتة لشرح تجربة المنتج. لا توجد قاعدة بيانات حالياً، ولا يتم حفظ أو إرسال أي رسائل من هذه الصفحة.</p>
+      <h1>الرسائل الواردة</h1>
+      <p class="dash-note"><strong>نسخة تجريبية:</strong> الرسائل أدناه أمثلة، ولا يُحفظ أي قرار. تحديث الصفحة يعيدها كما كانت.</p>
+      <noscript><p class="dash-note">تحتاج هذه اللوحة إلى تفعيل JavaScript لعرض الرسائل.</p></noscript>
 
-      <section class="cards" aria-label="إحصائيات تجريبية">
-        <article class="card"><h3>الرسائل</h3><p>24 رسالة تجريبية</p></article>
-        <article class="card"><h3>تحتاج مراجعة</h3><p>3 رسائل بسبب رابط أو رقم</p></article>
-        <article class="card"><h3>مرفوضة</h3><p>2 رسائل عالية الخطورة</p></article>
-      </section>
+      <div class="dash-tiles" role="group" aria-label="عرض الرسائل حسب الحالة">
+        <button class="dash-tile" type="button" data-filter="needs_review" aria-pressed="true"><span class="dash-count" data-count>–</span> بانتظار قرارك</button>
+        <button class="dash-tile" type="button" data-filter="approved" aria-pressed="false"><span class="dash-count" data-count>–</span> مقبولة</button>
+        <button class="dash-tile" type="button" data-filter="rejected" aria-pressed="false"><span class="dash-count" data-count>–</span> مرفوضة</button>
+        <button class="dash-tile" type="button" data-filter="archived" aria-pressed="false"><span class="dash-count" data-count>–</span> مؤرشفة</button>
+      </div>
 
-      <section class="section">
-        <h2>أمثلة رسائل</h2>
-        <div class="cards">
-          <article class="card"><h3>ملاحظة عمل</h3><p>أقترح تحسين طريقة توزيع المهام داخل الفريق.</p><p><strong>الحالة:</strong> مقبولة</p></article>
-          <article class="card"><h3>شكوى</h3><p>الطلب تأخر أكثر من المتوقع وأحتاج متابعة واضحة.</p><p><strong>الحالة:</strong> تحتاج مراجعة</p></article>
-          <article class="card"><h3>تنبيه</h3><p>تم حجب محتوى هذه الرسالة لأنها قد تحتوي على إساءة أو تهديد.</p><p><strong>الحالة:</strong> مرفوضة</p></article>
-        </div>
+      <div class="dash-notice" id="dashNotice" hidden>
+        <span id="dashNoticeText"></span>
+        <button class="btn ghost" type="button" id="dashUndo">تراجع</button>
+      </div>
+      <p class="dash-sr" id="dashStatus" role="status"></p>
+
+      <section aria-labelledby="dashHeading">
+        <h2 id="dashHeading" tabindex="-1">بانتظار قرارك</h2>
+        <p class="dash-hint" id="dashHint"></p>
+        <div class="dash-list" id="dashList"></div>
       </section>
     </div>
   </main>
 
   <footer class="footer"><div class="container footer-grid"><p>© <span id="year"></span> SafeRelay AI</p><div><a href="terms.html">الشروط</a><a href="privacy-policy.html">الخصوصية</a></div></div></footer>
   <script src="script.js"></script>
+  <script src="dashboard.js"></script>
 </body>
 </html>
